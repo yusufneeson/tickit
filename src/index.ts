@@ -1,8 +1,16 @@
 import { pool } from "./database/pool.js";
 import { initSchema } from "./database/schema.js";
 
+const args = process.argv.slice(2);
+
 async function main(): Promise<void> {
-  await initSchema();
+  if (args.includes("--migrate")) {
+    console.log("write schema");
+    await initSchema();
+    return;
+  }
+
+  console.log("Main");
 }
 
 main()
@@ -13,5 +21,3 @@ main()
   .finally(async () => {
     await pool.end();
   });
-
-console.log("Kajal");
