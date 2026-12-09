@@ -1,4 +1,4 @@
-import { pool } from "./db.ts";
+import { pool } from "./db.js";
 
 async function initSchema(): Promise<void> {
   await pool.query(`
@@ -12,7 +12,6 @@ async function initSchema(): Promise<void> {
   `);
 }
 
-
 async function main(): Promise<void> {
   await initSchema();
 }
@@ -25,3 +24,5 @@ main()
   .finally(async () => {
     await pool.end();
   });
+
+console.log("Kajal");
