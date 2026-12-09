@@ -1,16 +1,5 @@
-import { pool } from "./db.js";
-
-async function initSchema(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users(
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-}
+import { pool } from "./database/pool.js";
+import { initSchema } from "./database/schema.js";
 
 async function main(): Promise<void> {
   await initSchema();
