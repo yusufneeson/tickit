@@ -1,0 +1,5 @@
+# Tickit
+
+Goal: Sistem flash sale high throughput
+
+Saya akan membuat skenario dan melakukan testing. Hal yang ingin saya uji: atomic update, optimistic locking, pessimistic locking
