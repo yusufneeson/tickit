@@ -11,6 +11,7 @@ services:
       - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD=${DB_PASS}
       - POSTGRES_DB=${DB_NAME}
+      - TZ=GMT+7
     ports:
       - "${DB_PORT}:5432"
     volumes:
