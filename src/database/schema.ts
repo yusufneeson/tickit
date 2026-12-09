@@ -57,7 +57,9 @@ export async function initSchema(): Promise<void> {
 
       starts_at TIMESTAMPTZ NOT NULL,
       ends_at TIMESTAMPTZ NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+      CONSTRAINT chk_events_ends_at_gt_starts_at CHECK(ends_at > starts_at)
     )
   `);
 
@@ -72,15 +74,18 @@ export async function initSchema(): Promise<void> {
       event_id BIGINT NOT NULL REFERENCES events(id),
       name TEXT NOT NULL,
       description TEXT NOT NULL,
-      quota INT NOT NULL,
-      stock INT NOT NULL DEFAULT 0 CHECK (stock >= 0),
+      quota INT NOT NULL CHECK (quota > 0),
+      stock INT NOT NULL DEFAULT 0 CHECK (stock >= 0 AND stock <= quota),
       price BIGINT NOT NULL CHECK (price >= 0),
-      sale BIGINT,
+      sale_price BIGINT CHECK (sale_price >= 0),
       status TEXT NOT NULL DEFAULT 'open'
         CHECK (status IN ('open', 'close')),
       starts_at TIMESTAMPTZ NOT NULL,
       ends_at TIMESTAMPTZ NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+      CONSTRAINT chk_tickets_sale_price_lte_price CHECK(sale_price IS NULL OR sale_price <= price),
+      CONSTRAINT chk_tickets_ends_at_gt_starts_at CHECK(ends_at > starts_at)
     )
   `);
 
