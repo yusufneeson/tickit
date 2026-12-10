@@ -1,12 +1,29 @@
+import { parseArgs } from "node:util";
+import { migration } from "./database/migration.js";
 import { pool } from "./database/pool.js";
-import { initSchema } from "./database/schema.js";
 
-const args = process.argv.slice(2);
+const { values: args } = parseArgs({
+  options: {
+    migrate: {
+      type: "boolean",
+      default: false,
+    },
+    rollback: {
+      type: "boolean",
+      default: false,
+    },
+    steps: {
+      type: "string",
+    },
+  },
+  strict: true,
+});
 
 async function main(): Promise<void> {
-  if (args.includes("--migrate")) {
-    console.log("write schema");
-    await initSchema();
+  if (args.migrate) {
+    let steps = args.steps !== undefined ? Number(args.steps) : null;
+    await migration(pool, args.rollback, steps);
+
     return;
   }
 
