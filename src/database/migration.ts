@@ -66,8 +66,6 @@ async function rollback(client: PoolClient, steps: number | null) {
   } catch (err) {
     await client.query(`ROLLBACK`);
     throw err;
-  } finally {
-    client.release();
   }
 }
 
@@ -81,7 +79,13 @@ export async function migration(
     await createMigrationTable(client);
 
     if (isRollback) {
-      await rollback(client, steps);
+      try {
+        await rollback(client, steps);
+      } catch (err) {
+        throw err;
+      } finally {
+        client.release();
+      }
       return;
     }
 
