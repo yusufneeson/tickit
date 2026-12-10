@@ -1,5 +1,6 @@
 import fastify from "fastify";
 import { ticketRoutes } from "./modules/tickets/routes.js";
+import { orderRoutes } from "./modules/orders/routes.js";
 
 export function buildApp() {
   const app = fastify({
@@ -15,6 +16,8 @@ export function buildApp() {
   app.register(ticketRoutes, {
     prefix: "/tickets",
   });
+
+  app.register(orderRoutes, { prefix: "/orders" });
 
   return app;
 }
