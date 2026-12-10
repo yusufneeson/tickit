@@ -79,13 +79,7 @@ export async function migration(
     await createMigrationTable(client);
 
     if (isRollback) {
-      try {
-        await rollback(client, steps);
-      } catch (err) {
-        throw err;
-      } finally {
-        client.release();
-      }
+      await rollback(client, steps);
       return;
     }
 
