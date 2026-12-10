@@ -66,6 +66,8 @@ async function rollback(client: PoolClient, steps: number | null) {
   } catch (err) {
     await client.query(`ROLLBACK`);
     throw err;
+  } finally {
+    client.release();
   }
 }
 
