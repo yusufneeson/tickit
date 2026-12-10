@@ -47,7 +47,11 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 async function main(): Promise<void> {
   if (args.migrate) {
     let steps = args.steps !== undefined ? Number(args.steps) : null;
-    await migration(pool, args.rollback, steps);
+    try {
+      await migration(pool, args.rollback, steps);
+    } finally {
+      await closePoolOnce();
+    }
 
     return;
   }
