@@ -1,0 +1,29 @@
+{
+  "$schema": "https://pg-language-server.com/latest/schema.json",
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+    },
+  },
+  "typecheck": {
+    "enabled": true,
+  },
+  "plpgsqlCheck": {
+    "enabled": true,
+  },
+  "format": {
+    "enabled": true,
+    "lineWidth": 100,
+    "indentSize": 4, // contoh kamu pakai 4 spasi
+    "indentStyle": "spaces",
+    "keywordCase": "upper", // SELECT, FROM, WHERE, ...
+    "constantCase": "upper", // TRUE, FALSE, NULL
+    "typeCase": "lower", // text, int, varchar (opsional)
+    "clauseBodyStyle": "break", // body clause pindah ke baris baru
+    "layout": "expanded", // selalu pecah antar clause utama
+    "commaStyle": "trailing", // koma di belakang (u.id,)
+    "logicalOperatorPlacement": "leading", // AND di awal baris (opsional, mirip contoh)
+    "isolateSemicolon": false,
+  },
+}
