@@ -1,6 +1,8 @@
 import fastify from "fastify";
 import { ticketRoutes } from "./modules/tickets/routes.js";
 import { orderRoutes } from "./modules/orders/routes.js";
+import { authRoutes } from "./modules/auth/routes.js";
+import authPlugin from "./plugins/jwt.js";
 
 export function buildApp() {
   const app = fastify({
@@ -18,6 +20,9 @@ export function buildApp() {
   });
 
   app.register(orderRoutes, { prefix: "/orders" });
+
+  app.register(authPlugin);
+  app.register(authRoutes, { prefix: "/auth" });
 
   return app;
 }
