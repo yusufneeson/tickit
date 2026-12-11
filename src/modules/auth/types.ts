@@ -11,10 +11,17 @@ declare module "fastify" {
 
 declare module "@fastify/jwt" {
   interface FastifyJWT {
-    payload: { sub: string; role: GlobalRole };
-    user: { public_id: string; role: GlobalRole };
+    payload: AuthUser;
+    user: AuthUser;
   }
 }
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: GlobalRole;
+};
 
 export type RegisterParameters = {
   name: string;
