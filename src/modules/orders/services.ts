@@ -6,6 +6,7 @@ interface OrderParameter {
   ticket_id: number;
   user: AuthUser;
   quantity: number;
+  idemkey: string;
 }
 
 interface OrderResult {
@@ -85,7 +86,33 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
   try {
     await client.query(`BEGIN`);
 
-    const { rows: reserveRows, rowCount } = await client.query<{
+    const { rows: orderRows } = await client.query<{
+      ticket_id: string;
+      quantity: number;
+    }>(
+      `SELECT ticket_id, quantity FROM orders WHERE expires_at > NOW() AND user_id=$1 AND idempotency_key=$2`,
+      [opts.user.id, opts.idemkey],
+    );
+    const orderCheck = orderRows[0];
+    console.log(opts.idemkey, orderCheck);
+    if (orderCheck) {
+      if (
+        orderCheck.quantity !== opts.quantity ||
+        Number(orderCheck.ticket_id) !== opts.ticket_id
+      ) {
+        return {
+          ok: false,
+          code: "IDEMPOTENCY_CONFLICT",
+        };
+      }
+
+      return {
+        ok: true,
+        code: "SUCCESS_IDEMPOTENCY",
+      };
+    }
+
+    const { rows: reserveRows } = await client.query<{
       id: number;
       unit_price: number;
     }>(
@@ -101,8 +128,9 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
     `,
       [opts.quantity, opts.ticket_id],
     );
+    const reserveTicket = reserveRows[0];
 
-    if (rowCount === 0) {
+    if (!reserveTicket) {
       await client.query(`ROLLBACK`);
       return {
         ok: false,
@@ -110,13 +138,11 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
       };
     }
 
-    const reserveTicket = reserveRows[0];
-
     const { rows } = await client.query(
       `
-        INSERT INTO orders(ticket_id, user_id, quantity, unit_price, status, expires_at)
+        INSERT INTO orders(ticket_id, user_id, quantity, unit_price, status, expires_at, idempotency_key)
         VALUES
-          ($1, $2, $3, $4, 'pending', NOW() + make_interval(mins => $5) )
+          ($1, $2, $3, $4, 'pending', NOW() + make_interval(mins => $5), $6 )
       `,
       [
         reserveTicket.id,
@@ -124,6 +150,7 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
         opts.quantity,
         reserveTicket.unit_price,
         ORDER_EXPIRES_IN_MINUTES,
+        opts.idemkey,
       ],
     );
 
