@@ -91,3 +91,12 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
     client.release();
   }
 }
+
+export async function revokeRefreshToken(token: string): Promise<void> {
+  const x = await pool.query(
+    `UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`,
+    [sha256(token)],
+  );
+
+  console.log(x, sha256(token));
+}
