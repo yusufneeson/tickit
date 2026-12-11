@@ -9,13 +9,12 @@ export function buildApp() {
     logger: true,
   });
 
+  app.register(authPlugin);
   app.register(ticketRoutes, {
     prefix: "/tickets",
   });
 
   app.register(orderRoutes, { prefix: "/orders" });
-
-  app.register(authPlugin);
   app.register(authRoutes, { prefix: "/auth" });
 
   return app;
