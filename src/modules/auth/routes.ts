@@ -1,4 +1,8 @@
-import { issueTokens, rotateRefreshToken } from "./tokens.js";
+import {
+  issueTokens,
+  revokeRefreshToken,
+  rotateRefreshToken,
+} from "./tokens.js";
 import { loginUser, registerUser } from "./services.js";
 import { LoginParameters, RefreshBody, RegisterParameters } from "./types.js";
 import type { FastifyInstance } from "fastify";
@@ -93,6 +97,15 @@ export async function authRoutes(app: FastifyInstance) {
       if (!tokens)
         return reply.code(401).send({ message: "Refresh token tidak valid" });
       return tokens;
+    },
+  );
+
+  app.post<{ Body: RefreshBody }>(
+    "/logout",
+    { schema: { body: refreshSchema } },
+    async (req, reply) => {
+      await revokeRefreshToken(req.body.refreshToken);
+      return reply.code(204).send();
     },
   );
 
