@@ -1,9 +1,18 @@
 import type { preHandlerHookHandler } from "fastify";
 import "@fastify/jwt";
 
+export type GlobalRole = "user" | "admin";
+
 declare module "fastify" {
   interface FastifyInstance {
     authenticate: preHandlerHookHandler;
+  }
+}
+
+declare module "@fastify/jwt" {
+  interface FastifyJWT {
+    payload: { sub: string; role: GlobalRole };
+    user: { public_id: string; role: GlobalRole };
   }
 }
 
@@ -18,10 +27,11 @@ type RegisterErrorCode = "REGISTER_FAILED" | "EMAIL_ALREADY_REGISTERED";
 export type RegisterResult =
   | {
       ok: true;
-      code: "SUCCESS_REGISTER";
+      code: "REGISTER_SUCCESS";
       data: {
         id: number;
-        role: string;
+        public_id: string;
+        role: GlobalRole;
       };
     }
   | {
@@ -40,12 +50,13 @@ export type LoginResult =
       code: "LOGIN_SUCCESS";
       data: {
         id: number;
-        role: string;
+        public_id: string;
+        role: GlobalRole;
       };
     }
   | {
       ok: false;
-      code: "LOGIN_INVALID";
+      code: "LOGIN_FAILED";
     };
 
 export type RefreshBody = { refreshToken: string };
