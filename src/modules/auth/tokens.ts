@@ -2,16 +2,17 @@ import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { pool } from "../../database/pool.js";
+import { GlobalRole } from "./types.js";
 
 const REFRESH_TTL_DAYS = 30;
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
 
 export async function issueTokens(
   app: FastifyInstance,
-  user: { id: number; role: string },
+  user: { id: number; public_id: string; role: GlobalRole },
   client?: PoolClient,
 ) {
-  const accessToken = app.jwt.sign({ sub: String(user.id), role: user.role });
+  const accessToken = app.jwt.sign({ sub: user.public_id, role: user.role });
   const refreshToken = randomBytes(32).toString("base64url");
 
   const db: PoolClient | Pool = client ?? pool;
@@ -34,12 +35,13 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
     const { rows } = await client.query<{
       id: number;
       user_id: number;
-      role: string;
+      public_id: string;
+      role: GlobalRole;
       revoked: boolean;
       expired: boolean;
     }>(
       `
-      SELECT rt.id, rt.user_id, u.role,
+      SELECT rt.id, rt.user_id, u.public_id, u.role,
         rt.revoked_at IS NOT NULL AS revoked,
         rt.expires_at <= NOW()    AS expired
       FROM refresh_tokens rt
@@ -75,6 +77,7 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
       app,
       {
         id: row.user_id,
+        public_id: row.public_id,
         role: row.role,
       },
       client,
@@ -93,10 +96,8 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
 }
 
 export async function revokeRefreshToken(token: string): Promise<void> {
-  const x = await pool.query(
+  await pool.query(
     `UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL`,
     [sha256(token)],
   );
-
-  console.log(x, sha256(token));
 }
