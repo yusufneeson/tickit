@@ -1,18 +1,6 @@
 import { pool } from "../../database/pool.js";
-import { AuthUser } from "../auth/types.js";
 import { Ticket } from "../tickets/types.js";
-
-interface OrderParameter {
-  ticket_id: number;
-  user: AuthUser;
-  quantity: number;
-  idemkey: string;
-}
-
-interface OrderResult {
-  ok: boolean;
-  code: string;
-}
+import type { OrderParameter, OrderResult, OrderValue } from "./types.js";
 
 type TicketWithNow = Ticket & {
   db_now: Date;
@@ -42,20 +30,14 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
 
   const now = new Date(ticket.db_now).getTime();
 
-  if (ticket.status === "close") {
-    return {
-      ok: false,
-      code: "TICKET_NOT_AVAILABLE",
-    };
-  }
-
   if (
+    ticket.status === "close" ||
     now < new Date(ticket.starts_at).getTime() ||
     now >= new Date(ticket.ends_at).getTime()
   ) {
     return {
       ok: false,
-      code: "TICKET_NOT_IN_TIME",
+      code: "TICKET_NOT_AVAILABLE",
     };
   }
 
@@ -86,19 +68,16 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
   try {
     await client.query(`BEGIN`);
 
-    const { rows: orderRows } = await client.query<{
-      ticket_id: string;
-      quantity: number;
-    }>(
-      `SELECT ticket_id, quantity FROM orders WHERE expires_at > NOW() AND user_id=$1 AND idempotency_key=$2`,
+    const { rows: orderRows } = await client.query<OrderValue>(
+      `SELECT id, ticket_id, quantity, unit_price, status, expires_at FROM orders WHERE user_id=$1 AND idempotency_key=$2`,
       [opts.user.id, opts.idemkey],
     );
     const orderCheck = orderRows[0];
-    console.log(opts.idemkey, orderCheck);
     if (orderCheck) {
+      await client.query(`ROLLBACK`);
       if (
         orderCheck.quantity !== opts.quantity ||
-        Number(orderCheck.ticket_id) !== opts.ticket_id
+        orderCheck.ticket_id !== String(opts.ticket_id)
       ) {
         return {
           ok: false,
@@ -108,13 +87,14 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
 
       return {
         ok: true,
-        code: "SUCCESS_IDEMPOTENCY",
+        code: "SUCCESS",
+        data: orderCheck,
       };
     }
 
     const { rows: reserveRows } = await client.query<{
-      id: number;
-      unit_price: number;
+      id: string;
+      unit_price: string;
     }>(
       `
       UPDATE tickets
@@ -138,11 +118,12 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
       };
     }
 
-    const { rows } = await client.query(
+    const { rows: insOrderRows } = await client.query<OrderValue>(
       `
         INSERT INTO orders(ticket_id, user_id, quantity, unit_price, status, expires_at, idempotency_key)
         VALUES
           ($1, $2, $3, $4, 'pending', NOW() + make_interval(mins => $5), $6 )
+        RETURNING id, ticket_id, quantity, unit_price, status, expires_at
       `,
       [
         reserveTicket.id,
@@ -153,16 +134,22 @@ export async function createOrder(opts: OrderParameter): Promise<OrderResult> {
         opts.idemkey,
       ],
     );
+    const inserted = insOrderRows[0];
 
     await client.query(`COMMIT`);
     return {
       ok: true,
       code: "SUCCESS",
+      data: inserted,
     };
   } catch (err) {
-    await client.query(`ROLLBACK`);
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Rollback failed:", rollbackError);
+    }
 
-    console.error(err);
+    console.error("Order error:", err);
     return {
       ok: false,
       code: "TICKET_ORDER_NOT_PROCCESSED",
