@@ -1,6 +1,7 @@
 import fastifyJwt from "@fastify/jwt";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
+import { GlobalRole } from "../modules/auth/types.js";
 
 export default fp(
   async (app) => {
@@ -12,7 +13,7 @@ export default fp(
     await app.register(fastifyJwt, {
       secret,
       sign: { algorithm: "HS256", expiresIn: "15m" },
-      // formatUser: (payload) => ({id: payload.sub, role: payload.role})
+      formatUser: (user) => ({ public_id: user.sub, role: user.role }),
     });
 
     app.decorate(
@@ -25,6 +26,14 @@ export default fp(
         }
       },
     );
+
+    app.decorate("requireRole", (...roles: GlobalRole[]) => {
+      return async (req: FastifyRequest, reply: FastifyReply) => {
+        if (!roles.includes(req.user.role)) {
+          return reply.code(403).send({ message: "Forbidden" });
+        }
+      };
+    });
   },
   { name: "auth" },
 );
