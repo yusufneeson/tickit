@@ -3,7 +3,7 @@ import {
   revokeRefreshToken,
   rotateRefreshToken,
 } from "./tokens.js";
-import { loginUser, registerUser } from "./services.js";
+import { getMe, loginUser, registerUser } from "./services.js";
 import { LoginParameters, RefreshBody, RegisterParameters } from "./types.js";
 import type { FastifyInstance } from "fastify";
 
@@ -59,6 +59,7 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(201).send(
         await issueTokens(app, {
           id: registered.data.id,
+          public_id: registered.data.public_id,
           role: registered.data.role,
         }),
       );
@@ -83,6 +84,7 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(200).send(
         await issueTokens(app, {
           id: login.data.id,
+          public_id: login.data.public_id,
           role: login.data.role,
         }),
       );
@@ -110,8 +112,9 @@ export async function authRoutes(app: FastifyInstance) {
   );
 
   app.get("/me", { preHandler: app.authenticate }, async (req, reply) => {
+    const user = await getMe(req.user.public_id);
     return reply.send({
-      message: "hai",
+      data: user,
     });
   });
 }
