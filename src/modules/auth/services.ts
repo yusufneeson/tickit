@@ -1,6 +1,11 @@
 import { pool } from "../../database/pool.js";
 import argon2 from "argon2";
-import type { RegisterParameters, RegisterResult } from "./types.js";
+import type {
+  LoginParameters,
+  LoginResult,
+  RegisterParameters,
+  RegisterResult,
+} from "./types.js";
 
 const normalizeEmail = (e: string) => e.trim().toLowerCase();
 
@@ -38,4 +43,52 @@ export async function registerUser(
       code: "REGISTER_FAILED",
     };
   }
+}
+
+async function verifyPassword(
+  hashed: string,
+  password: string,
+): Promise<boolean> {
+  try {
+    const ok = await argon2.verify(hashed, password);
+    return ok;
+  } catch (err) {
+    console.error("Hash Verify", err);
+    return false;
+  }
+}
+
+export async function loginUser(opts: LoginParameters): Promise<LoginResult> {
+  const { rows } = await pool.query<{
+    id: number;
+    role: string;
+    password_hash: string;
+  }>(
+    `
+    SELECT id, password_hash, role FROM users WHERE email=$1
+    `,
+    [opts.email],
+  );
+
+  const user = rows[0];
+  const ok = await verifyPassword(
+    user?.password_hash ?? "$2b$10$dummy-password-for-timing",
+    opts.password,
+  );
+
+  if (!user || !ok) {
+    return {
+      ok: false,
+      code: "LOGIN_INVALID",
+    };
+  }
+
+  return {
+    ok: true,
+    code: "LOGIN_SUCCESS",
+    data: {
+      id: user.id,
+      role: user.role,
+    },
+  };
 }
