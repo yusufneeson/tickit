@@ -9,6 +9,7 @@ export function orderRoutes(app: FastifyInstance) {
   app.post<{ Body: CreateOrderBody }>(
     "/",
     {
+      onRequest: app.authenticate,
       schema: {
         body: {
           type: "object",
@@ -23,6 +24,7 @@ export function orderRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const order = await createOrder({
         ticket_id: request.body.ticket_id,
+        user: request.user,
         quantity: request.body.quantity,
       });
 
