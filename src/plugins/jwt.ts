@@ -1,7 +1,8 @@
 import fastifyJwt from "@fastify/jwt";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
-import { GlobalRole } from "../modules/auth/types.js";
+import { AuthUser, GlobalRole } from "../modules/auth/types.js";
+import { pool } from "../database/pool.js";
 
 export default fp(
   async (app) => {
@@ -13,17 +14,27 @@ export default fp(
     await app.register(fastifyJwt, {
       secret,
       sign: { algorithm: "HS256", expiresIn: "15m" },
-      formatUser: (user) => ({ public_id: user.sub, role: user.role }),
     });
 
     app.decorate(
       "authenticate",
       async (req: FastifyRequest, reply: FastifyReply) => {
+        let sub: string;
+
         try {
-          await req.jwtVerify();
+          ({ sub } = await req.jwtVerify<{ sub: string }>());
         } catch (err) {
           return reply.code(401).send({ message: "Unauthorized" });
         }
+
+        const { rows } = await pool.query<AuthUser>(
+          `SELECT id, name, email, role FROM users WHERE public_id = $1`,
+          [sub],
+        );
+        const user = rows[0];
+        if (!user) return reply.code(401).send({ message: "Unauthorized" });
+
+        req.user = user;
       },
     );
 
