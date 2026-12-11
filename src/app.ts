@@ -9,12 +9,6 @@ export function buildApp() {
     logger: true,
   });
 
-  app.get("/hello", async () => {
-    return {
-      hello: "world",
-    };
-  });
-
   app.register(ticketRoutes, {
     prefix: "/tickets",
   });
