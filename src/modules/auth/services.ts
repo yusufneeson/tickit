@@ -1,6 +1,7 @@
 import { pool } from "../../database/pool.js";
 import argon2 from "argon2";
 import type {
+  GlobalRole,
   LoginParameters,
   LoginResult,
   RegisterParameters,
@@ -18,14 +19,18 @@ export async function registerUser(
   const passwordHash = await hashPassword(opts.password);
 
   try {
-    const { rows } = await pool.query<{ id: number; role: string }>(
-      "INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, role",
+    const { rows } = await pool.query<{
+      id: number;
+      public_id: string;
+      role: GlobalRole;
+    }>(
+      "INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, public_id, role",
       [opts.name.trim(), normalizeEmail(opts.email), passwordHash],
     );
 
     return {
       ok: true,
-      code: "SUCCESS_REGISTER",
+      code: "REGISTER_SUCCESS",
       data: rows[0],
     };
   } catch (err) {
@@ -35,8 +40,6 @@ export async function registerUser(
         code: "EMAIL_ALREADY_REGISTERED",
       };
     }
-
-    console.log(err);
 
     return {
       ok: false,
@@ -61,11 +64,12 @@ async function verifyPassword(
 export async function loginUser(opts: LoginParameters): Promise<LoginResult> {
   const { rows } = await pool.query<{
     id: number;
-    role: string;
+    public_id: string;
+    role: GlobalRole;
     password_hash: string;
   }>(
     `
-    SELECT id, password_hash, role FROM users WHERE email=$1
+    SELECT id, public_id, password_hash, role FROM users WHERE email=$1
     `,
     [opts.email],
   );
@@ -79,7 +83,7 @@ export async function loginUser(opts: LoginParameters): Promise<LoginResult> {
   if (!user || !ok) {
     return {
       ok: false,
-      code: "LOGIN_INVALID",
+      code: "LOGIN_FAILED",
     };
   }
 
@@ -88,7 +92,21 @@ export async function loginUser(opts: LoginParameters): Promise<LoginResult> {
     code: "LOGIN_SUCCESS",
     data: {
       id: user.id,
+      public_id: user.public_id,
       role: user.role,
     },
   };
+}
+
+export async function getMe(public_id: string) {
+  const { rows } = await pool.query<{ name: string; email: string }>(
+    `
+      SELECT name, email FROM users WHERE public_id = $1
+    `,
+    [public_id],
+  );
+
+  const user = rows[0];
+
+  return user;
 }
