@@ -20,7 +20,7 @@ export async function issueTokens(
     INSERT INTO refresh_tokens(user_id, token_hash, expires_at)
     VALUES($1, $2, NOW() + make_interval(days => $3))
   `,
-    [user.id, sha256(accessToken), REFRESH_TTL_DAYS],
+    [user.id, sha256(refreshToken), REFRESH_TTL_DAYS],
   );
 
   return { accessToken, refreshToken };
