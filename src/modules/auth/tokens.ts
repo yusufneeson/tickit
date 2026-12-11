@@ -40,7 +40,7 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
     }>(
       `
       SELECT rt.id, rt.user_id, u.role,
-        rt.revoked_at IS NOT NULL AS revoked
+        rt.revoked_at IS NOT NULL AS revoked,
         rt.expires_at <= NOW()    AS expired
       FROM refresh_tokens rt
       JOIN users u ON u.id = rt.user_id
@@ -84,6 +84,7 @@ export async function rotateRefreshToken(app: FastifyInstance, token: string) {
 
     return tokens;
   } catch (err) {
+    console.error("ERROR TOKEN!", err);
     await client.query(`ROLLBACK`);
     throw err;
   } finally {
