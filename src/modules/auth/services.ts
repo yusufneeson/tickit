@@ -1,0 +1,41 @@
+import { pool } from "../../database/pool.js";
+import argon2 from "argon2";
+import type { RegisterParameters, RegisterResult } from "./types.js";
+
+const normalizeEmail = (e: string) => e.trim().toLowerCase();
+
+const hashPassword = (plain: string) =>
+  argon2.hash(plain, { type: argon2.argon2id });
+
+export async function registerUser(
+  opts: RegisterParameters,
+): Promise<RegisterResult> {
+  const passwordHash = await hashPassword(opts.password);
+
+  try {
+    const { rows } = await pool.query<{ id: number; role: string }>(
+      "INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, role",
+      [opts.name.trim(), normalizeEmail(opts.email), passwordHash],
+    );
+
+    return {
+      ok: true,
+      code: "SUCCESS_REGISTER",
+      data: rows[0],
+    };
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") {
+      return {
+        ok: false,
+        code: "EMAIL_ALREADY_REGISTERED",
+      };
+    }
+
+    console.log(err);
+
+    return {
+      ok: false,
+      code: "REGISTER_FAILED",
+    };
+  }
+}
