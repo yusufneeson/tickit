@@ -112,7 +112,7 @@ export async function authRoutes(app: FastifyInstance) {
   );
 
   app.get("/me", { preHandler: app.authenticate }, async (req, reply) => {
-    const user = await getMe(req.user.public_id);
+    const user = await getMe(req.user.id);
     return reply.send({
       data: user,
     });

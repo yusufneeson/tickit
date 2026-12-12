@@ -101,7 +101,7 @@ export async function loginUser(opts: LoginParameters): Promise<LoginResult> {
 export async function getMe(public_id: string) {
   const { rows } = await pool.query<{ name: string; email: string }>(
     `
-      SELECT name, email FROM users WHERE public_id = $1
+      SELECT name, email FROM users WHERE id = $1
     `,
     [public_id],
   );
