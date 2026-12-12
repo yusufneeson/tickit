@@ -1,6 +1,7 @@
 import { AuthUser } from "../auth/types.js";
+import { Ticket } from "../tickets/types.js";
 
-export type OrderParameter = {
+export type OrderParams = {
   ticket_id: number;
   user: AuthUser;
   quantity: number;
@@ -34,4 +35,13 @@ export type OrderValue = {
   unit_price: string;
   status: string;
   expires_at: Date;
+};
+
+export type ExistingOrderCheck = Pick<
+  OrderValue,
+  "id" | "ticket_id" | "quantity" | "unit_price" | "status" | "expires_at"
+>;
+
+export type TicketWithNow = Ticket & {
+  db_now: Date;
 };
