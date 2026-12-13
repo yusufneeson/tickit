@@ -1,14 +1,17 @@
 import { pool } from "../../database/pool.js";
-import { findOrderByIdempotency, resolveExistingOrder } from "./helpers.js";
-import type {
-  OrderParams,
-  OrderResult,
-  OrderValue,
-  TicketWithNow,
-} from "./types.js";
+import {
+  classifyFailureReason,
+  findOrderByIdempotency,
+  resolveExistingOrder,
+} from "./helpers.js";
+import type { OrderParams, OrderResult, OrderValue } from "./types.js";
 
 const ORDER_EXPIRES_IN_MINUTES = 10;
 export async function createOrder(opts: OrderParams): Promise<OrderResult> {
+  if (!opts.idemkey || !opts.user?.id || !opts.ticket_id) {
+    return { ok: false, code: "INVALID_REQUEST" };
+  }
+
   if (!Number.isInteger(opts.quantity) || opts.quantity <= 0) {
     return {
       ok: false,
@@ -25,71 +28,31 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
     return resolveExistingOrder(existingBefore, opts);
   }
 
-  const { rows: ticketRows } = await pool.query<TicketWithNow>(
-    `
-      SELECT *, NOW() AS db_now
-      FROM tickets WHERE id=$1
-  `,
-    [opts.ticket_id],
-  );
-  const ticket = ticketRows[0];
-
-  if (!ticket) {
-    return { ok: false, code: "TICKET_NOT_FOUND" };
-  }
-
-  const now = new Date(ticket.db_now).getTime();
-
-  if (
-    ticket.status === "close" ||
-    now < new Date(ticket.starts_at).getTime() ||
-    now >= new Date(ticket.ends_at).getTime()
-  ) {
-    return {
-      ok: false,
-      code: "TICKET_NOT_AVAILABLE",
-    };
-  }
-
-  const available = ticket.quota - ticket.sold - ticket.reserved;
-
-  if (ticket.quota - ticket.sold <= 0) {
-    return {
-      ok: false,
-      code: "TICKET_SOLD_OUT",
-    };
-  }
-
-  if (available <= 0) {
-    return {
-      ok: false,
-      code: "TICKET_FULL_BOOKED",
-    };
-  }
-
-  if (available < opts.quantity) {
-    return {
-      ok: false,
-      code: "TICKET_ORDER_NOT_PROCCESSED",
-    };
-  }
-
   const client = await pool.connect();
   try {
     await client.query(`BEGIN`);
 
-    const { rows: priceRows } = await client.query<{ unit_price: string }>(
+    const { rows: reserveRows } = await client.query<{
+      id: string;
+      unit_price: string;
+    }>(
       `
-        SELECT COALESCE(sale_price, price) AS unit_price
-        FROM tickets
-        WHERE id = $1
-      `,
-      [opts.ticket_id],
+      UPDATE tickets
+      SET reserved=reserved+$1
+      WHERE id = $2
+        AND status = 'open'
+        AND starts_at <= NOW()
+        AND ends_at > NOW()
+        AND quota - sold - reserved >= $1
+      RETURNING id, COALESCE(sale_price, price) AS unit_price
+    `,
+      [opts.quantity, opts.ticket_id],
     );
+    const reserveTicket = reserveRows[0];
 
-    if (!priceRows[0]) {
+    if (!reserveTicket) {
       await client.query(`ROLLBACK`);
-      return { ok: false, code: "TICKET_NOT_FOUND" };
+      return await classifyFailureReason(client, opts.ticket_id, opts.quantity);
     }
 
     const { rows: insOrderRows } = await client.query<OrderValue>(
@@ -101,10 +64,10 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
         RETURNING id, ticket_id, quantity, unit_price, status, expires_at
       `,
       [
-        opts.ticket_id,
+        reserveTicket.id,
         opts.user.id,
         opts.quantity,
-        priceRows[0].unit_price,
+        reserveTicket.unit_price,
         ORDER_EXPIRES_IN_MINUTES,
         opts.idemkey,
       ],
@@ -121,29 +84,6 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       if (existingAfterRace) {
         return resolveExistingOrder(existingAfterRace, opts);
       }
-      return {
-        ok: false,
-        code: "TICKET_ORDER_NOT_PROCCESSED",
-      };
-    }
-
-    const { rows: reserveRows } = await client.query<{ id: string }>(
-      `
-      UPDATE tickets
-      SET reserved=reserved+$1
-      WHERE id = $2
-        AND status = 'open'
-        AND starts_at <= NOW()
-        AND ends_at > NOW()
-        AND quota - sold - reserved >= $1
-      RETURNING id
-    `,
-      [opts.quantity, opts.ticket_id],
-    );
-    const reserveTicket = reserveRows[0];
-
-    if (!reserveTicket) {
-      await client.query(`ROLLBACK`);
       return {
         ok: false,
         code: "TICKET_ORDER_NOT_PROCCESSED",
