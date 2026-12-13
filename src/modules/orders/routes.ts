@@ -11,7 +11,7 @@ const createOrderSchema = {
     type: "object",
     required: ["x-idempotency-key"],
     properties: {
-      "x-idempotency-key": { type: "string", minLength: 32, maxLength: 36 },
+      "x-idempotency-key": { type: "string", minLength: 32, maxLength: 46 },
     },
   },
   body: {
@@ -40,9 +40,7 @@ export function orderRoutes(app: FastifyInstance) {
       });
 
       if (!order.ok) {
-        return reply.code(404).send({
-          message: order.code,
-        });
+        return reply.code(404).send(order);
       }
 
       return order;
