@@ -15,7 +15,8 @@ type OrderErrCode =
   | "TICKET_SOLD_OUT"
   | "TICKET_FULL_BOOKED"
   | "TICKET_ORDER_NOT_PROCCESSED"
-  | "IDEMPOTENCY_CONFLICT";
+  | "IDEMPOTENCY_CONFLICT"
+  | "INVALID_REQUEST";
 
 export type OrderResult =
   | {
