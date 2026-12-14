@@ -106,7 +106,7 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
     console.error("Order error:", err);
     return {
       ok: false,
-      code: "TICKET_ORDER_NOT_PROCCESSED",
+      code: "INTERNAL_ERROR",
     };
   } finally {
     client.release();
