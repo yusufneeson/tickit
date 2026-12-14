@@ -32,42 +32,18 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
   try {
     await client.query(`BEGIN`);
 
-    const { rows: reserveRows } = await client.query<{
-      id: string;
-      unit_price: string;
-    }>(
-      `
-      UPDATE tickets
-      SET reserved=reserved+$1
-      WHERE id = $2
-        AND status = 'open'
-        AND starts_at <= NOW()
-        AND ends_at > NOW()
-        AND quota - sold - reserved >= $1
-      RETURNING id, COALESCE(sale_price, price) AS unit_price
-    `,
-      [opts.quantity, opts.ticket_id],
-    );
-    const reserveTicket = reserveRows[0];
-
-    if (!reserveTicket) {
-      await client.query(`ROLLBACK`);
-      return await classifyFailureReason(client, opts.ticket_id, opts.quantity);
-    }
-
     const { rows: insOrderRows } = await client.query<OrderValue>(
       `
         INSERT INTO orders(ticket_id, user_id, quantity, unit_price, status, expires_at, idempotency_key)
-        VALUES
-          ($1, $2, $3, $4, 'pending', NOW() + make_interval(mins => $5), $6 )
+        SELECT t.id, $2, $3, COALESCE(t.sale_price,t.price), 'pending', NOW() + make_interval(mins => $4), $5
+        FROM tickets t WHERE t.id = $1
         ON CONFLICT (user_id, idempotency_key) DO NOTHING
         RETURNING id, ticket_id, quantity, unit_price, status, expires_at
       `,
       [
-        reserveTicket.id,
+        opts.ticket_id,
         opts.user.id,
         opts.quantity,
-        reserveTicket.unit_price,
         ORDER_EXPIRES_IN_MINUTES,
         opts.idemkey,
       ],
@@ -88,6 +64,30 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
         ok: false,
         code: "TICKET_ORDER_NOT_PROCCESSED",
       };
+    }
+
+    const { rows: reserveRows } = await client.query<{
+      id: string;
+      unit_price: string;
+    }>(
+      `
+      UPDATE tickets
+      SET reserved=reserved+$1
+      WHERE id = $2
+        AND status = 'open'
+        AND starts_at <= NOW()
+        AND ends_at > NOW()
+        AND quota - sold - reserved >= $1
+        AND COALESCE(sale_price, price) = $3
+      RETURNING id, COALESCE(sale_price, price) AS unit_price
+    `,
+      [opts.quantity, opts.ticket_id, inserted.unit_price],
+    );
+    const reserveTicket = reserveRows[0];
+
+    if (!reserveTicket) {
+      await client.query(`ROLLBACK`);
+      return await classifyFailureReason(client, opts.ticket_id, opts.quantity);
     }
 
     await client.query(`COMMIT`);
