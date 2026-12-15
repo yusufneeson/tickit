@@ -62,7 +62,7 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       }
       return {
         ok: false,
-        code: "TICKET_ORDER_NOT_PROCESSED",
+        code: "TICKET_NOT_FOUND",
       };
     }
 
