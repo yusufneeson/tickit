@@ -47,7 +47,7 @@ export async function classifyFailureReason(
 ): Promise<OrderResult> {
   const { rows: ticketRows } = await queryable.query<TicketWithNow>(
     `
-      SELECT *, NOW() AS db_now
+      SELECT *, clock_timestamp() AS db_now
       FROM tickets WHERE id=$1
   `,
     [ticket_id],
@@ -89,9 +89,9 @@ export async function classifyFailureReason(
   if (available < quantity) {
     return {
       ok: false,
-      code: "TICKET_ORDER_NOT_PROCCESSED",
+      code: "TICKET_ORDER_NOT_PROCESSED",
     };
   }
 
-  return { ok: false, code: "TICKET_ORDER_NOT_PROCCESSED" };
+  return { ok: false, code: "TICKET_ORDER_NOT_PROCESSED" };
 }
