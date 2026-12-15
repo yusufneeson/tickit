@@ -35,7 +35,7 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
     const { rows: insOrderRows } = await client.query<OrderValue>(
       `
         INSERT INTO orders(ticket_id, user_id, quantity, unit_price, status, expires_at, idempotency_key)
-        SELECT t.id, $2, $3, COALESCE(t.sale_price,t.price), 'pending', NOW() + make_interval(mins => $4), $5
+        SELECT t.id, $2, $3, COALESCE(t.sale_price,t.price), 'pending', clock_timestamp() + make_interval(mins => $4), $5
         FROM tickets t WHERE t.id = $1
         ON CONFLICT (user_id, idempotency_key) DO NOTHING
         RETURNING id, ticket_id, quantity, unit_price, status, expires_at
@@ -75,8 +75,8 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       SET reserved=reserved+$1
       WHERE id = $2
         AND status = 'open'
-        AND starts_at <= NOW()
-        AND ends_at > NOW()
+        AND starts_at <= clock_timestamp()
+        AND ends_at > clock_timestamp()
         AND quota - sold - reserved >= $1
         AND COALESCE(sale_price, price) = $3
       RETURNING id, COALESCE(sale_price, price) AS unit_price
