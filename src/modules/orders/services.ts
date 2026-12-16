@@ -51,6 +51,16 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       [`user_order:${opts.user.id}`],
     );
 
+    const existingLocked = await findOrderByIdempotency(
+      client,
+      opts.user.id,
+      opts.idemkey,
+    );
+    if (existingLocked) {
+      await client.query(`ROLLBACK`);
+      return resolveExistingOrder(existingLocked, opts);
+    }
+
     const { rows: limitRows } = await client.query<{ pending: number }>(
       `
       SELECT COALESCE(SUM(quantity), 0) AS pending
