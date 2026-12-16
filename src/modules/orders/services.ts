@@ -56,6 +56,7 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       WHERE user_id = $1
         AND ticket_id = $2
         AND status = 'pending'
+        AND expires_at > clock_timestamp()
       `,
       [opts.user.id, opts.ticket_id],
     );
