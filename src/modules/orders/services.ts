@@ -37,6 +37,8 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
   }
 
   const client = await pool.connect();
+
+  let destroyClient = false;
   try {
     await client.query(`BEGIN`);
 
@@ -138,6 +140,7 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
     try {
       await client.query("ROLLBACK");
     } catch (rollbackError) {
+      destroyClient = true;
       console.error("Rollback failed:", rollbackError);
     }
 
@@ -147,6 +150,6 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       code: "INTERNAL_ERROR",
     };
   } finally {
-    client.release();
+    client.release(destroyClient);
   }
 }
