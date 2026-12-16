@@ -62,9 +62,11 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
       `,
       [opts.user.id, opts.ticket_id],
     );
-    const currentPendingQty = limitRows[0]?.pending ?? 0;
 
-    if (currentPendingQty + opts.quantity > MAX_QUANTITY_PENDING_PERUSER) {
+    if (
+      Number(limitRows[0]?.pending ?? 0) + opts.quantity >
+      MAX_QUANTITY_PENDING_PERUSER
+    ) {
       await client.query(`ROLLBACK`);
       return {
         ok: false,
