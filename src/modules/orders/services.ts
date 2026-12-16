@@ -7,6 +7,7 @@ import {
 import type { OrderParams, OrderResult, OrderValue } from "./types.js";
 
 const ORDER_EXPIRES_IN_MINUTES = 10;
+const MAX_QUANTITY_PENDING_PERUSER = 8;
 export async function createOrder(opts: OrderParams): Promise<OrderResult> {
   if (!opts.idemkey || !opts.user?.id || !opts.ticket_id) {
     return { ok: false, code: "INVALID_REQUEST" };
@@ -16,6 +17,13 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
     return {
       ok: false,
       code: "TICKET_QUANTITY_INVALID",
+    };
+  }
+
+  if (opts.quantity > MAX_QUANTITY_PENDING_PERUSER) {
+    return {
+      ok: false,
+      code: "TICKET_QUANTITY_LIMIT_EXCEEDED",
     };
   }
 
@@ -31,6 +39,35 @@ export async function createOrder(opts: OrderParams): Promise<OrderResult> {
   const client = await pool.connect();
   try {
     await client.query(`BEGIN`);
+
+    await client.query(
+      `
+      SELECT pg_advisory_xact_lock(
+        hashtextextended($1, 0)
+      )
+    `,
+      [`user_order:${opts.user.id}`],
+    );
+
+    const { rows: limitRows } = await client.query<{ pending: number }>(
+      `
+      SELECT COALESCE(SUM(quantity), 0) AS pending
+      FROM orders
+      WHERE user_id = $1
+        AND ticket_id = $2
+        AND status = 'pending'
+      `,
+      [opts.user.id, opts.ticket_id],
+    );
+    const currentPendingQty = limitRows[0]?.pending ?? 0;
+
+    if (currentPendingQty + opts.quantity > MAX_QUANTITY_PENDING_PERUSER) {
+      await client.query(`ROLLBACK`);
+      return {
+        ok: false,
+        code: "TICKET_QUANTITY_LIMIT_EXCEEDED",
+      };
+    }
 
     const { rows: insOrderRows } = await client.query<OrderValue>(
       `
